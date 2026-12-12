@@ -16,6 +16,8 @@ private:
     static constexpr std::size_t MinCapacity = 8;
     static constexpr std::size_t GrowFactor = 2;
     static constexpr std::size_t ShrinkThreshold = 4;
+    static constexpr std::size_t LoadNumerator = 3;
+    static constexpr std::size_t LoadDenominator = 4;
 
     DynamicArray<std::size_t> buckets;
     DynamicArray<TKey> keys;
@@ -132,7 +134,7 @@ public:
         }
         if (buckets.GetSize() == 0)
             Rehash(MinCapacity);
-        else if (keys.GetSize() == buckets.GetSize())
+        else if ((keys.GetSize() + 1) * LoadDenominator > buckets.GetSize() * LoadNumerator)
             Rehash(buckets.GetSize() * GrowFactor);
         std::size_t bucket = BucketOf(key);
         keys.PushBack(key);

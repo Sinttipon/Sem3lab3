@@ -2,7 +2,6 @@
 #include "graph/DirectedGraph.hpp"
 #include "graph/Graph.hpp"
 #include "graph/VertexRegistry.hpp"
-#include "queue/SortedArrayPriorityQueue.hpp"
 #include "util/GridGenerator.hpp"
 #include <chrono>
 #include <iostream>
@@ -92,34 +91,21 @@ void GridExample()
     options.seed = 42;
     GridMap map = GenerateGrid(options);
     const DirectedGraph<double> &classic = map.graph;
-    double buildMs = 0.0;
-    Graph<double> graph;
-    buildMs = MeasureMilliseconds([&] { graph = classic.ToCompressed(); });
+    Graph<double> graph = classic.ToCompressed();
     std::size_t source = GridVertex(options, 75, 75);
     ArraySequence<std::size_t> targets{GridVertex(options, 10, 20), GridVertex(options, 140, 130),
                                        GridVertex(options, 80, 5)};
     std::cout << "\nСетка " << options.rows << "x" << options.columns << ": вершин " << graph.VertexCount()
-              << ", рёбер " << graph.EdgeCount() << ", упаковка в CSR " << buildMs << " мс\n";
+              << ", рёбер " << graph.EdgeCount() << '\n';
 
     double maxSpeed = GeoTimeHeuristic::MaxSpeedBound(graph, map.positions);
-    SearchResult<double> onClassic, heap, sorted, linear, astar;
-    double classicMs = MeasureMilliseconds([&] { onClassic = Dijkstra(classic, source, targets); });
-    double heapMs = MeasureMilliseconds([&] { heap = Dijkstra(graph, source, targets); });
-    double sortedMs = MeasureMilliseconds(
-        [&] { sorted = Dijkstra<Graph<double>, SortedArrayPriorityQueue<std::size_t, double>>(graph, source, targets); });
-    double linearMs = MeasureMilliseconds([&] { linear = DijkstraLinear(graph, source, targets); });
+    SearchResult<double> dijkstra, astar;
+    double dijkstraMs = MeasureMilliseconds([&] { dijkstra = Dijkstra(graph, source, targets, SearchMode::NearestOnly); });
     double astarMs = MeasureMilliseconds(
         [&] { astar = AStar(graph, map.positions, source, targets, maxSpeed, SearchMode::NearestOnly); });
 
-    PrintResult("Дейкстра + куча на изменяемом графе, с", onClassic, nullptr);
-    std::cout << "  время " << classicMs << " мс\n";
-
-    PrintResult("Дейкстра + куча на CSR, с", heap, nullptr);
-    std::cout << "  время " << heapMs << " мс\n";
-    PrintResult("Дейкстра + отсортированный массив, с", sorted, nullptr);
-    std::cout << "  время " << sortedMs << " мс\n";
-    PrintResult("Дейкстра линейный, с", linear, nullptr);
-    std::cout << "  время " << linearMs << " мс\n";
+    PrintResult("Дейкстра до ближайшей, с", dijkstra, nullptr);
+    std::cout << "  время " << dijkstraMs << " мс\n";
     PrintResult("A* до ближайшей, с", astar, nullptr);
     std::cout << "  время " << astarMs << " мс\n";
 }

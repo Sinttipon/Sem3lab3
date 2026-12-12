@@ -6,7 +6,6 @@
 #include "graph/Graph.hpp"
 #include "graph/VertexRegistry.hpp"
 #include "queue/BinaryHeapPriorityQueue.hpp"
-#include "queue/SortedArrayPriorityQueue.hpp"
 #include "util/GridGenerator.hpp"
 #include "util/Random.hpp"
 #include <chrono>
@@ -163,33 +162,7 @@ void CheckQueueOrder()
     EXPECT_THROW(queue.PeekFirst(), EmptyStructureException);
 }
 
-TEST(PriorityQueueTest, SortedArrayOrder) { CheckQueueOrder<SortedArrayPriorityQueue<int, int>>(); }
-
 TEST(PriorityQueueTest, BinaryHeapOrder) { CheckQueueOrder<BinaryHeapPriorityQueue<int, int>>(); }
-
-TEST(PriorityQueueTest, SortedArrayPeekByRank)
-{
-    SortedArrayPriorityQueue<std::string, int> queue;
-    queue.Enqueue("c", 30);
-    queue.Enqueue("a", 10);
-    queue.Enqueue("b", 20);
-    EXPECT_EQ(queue.PeekFirst(), "a");
-    EXPECT_EQ(queue.PeekLast(), "c");
-    EXPECT_EQ(queue.Peek(1), "b");
-    EXPECT_EQ(queue.PeekFirstPriority(), 10);
-    EXPECT_THROW(queue.Peek(3), IndexOutOfRange);
-}
-
-TEST(PriorityQueueTest, EqualPrioritiesAreFifoInSortedArray)
-{
-    SortedArrayPriorityQueue<int, int> queue;
-    queue.Enqueue(1, 5);
-    queue.Enqueue(2, 5);
-    queue.Enqueue(3, 5);
-    EXPECT_EQ(queue.Dequeue(), 1);
-    EXPECT_EQ(queue.Dequeue(), 2);
-    EXPECT_EQ(queue.Dequeue(), 3);
-}
 
 template <typename Queue>
 void CheckSequenceInterface()
@@ -202,11 +175,6 @@ void CheckSequenceInterface()
     EXPECT_EQ(queue.PeekFirst(), 8);
     EXPECT_THROW(sequence.InsertAt(Pair<int, int>(1, 1), 0), InvalidOperation);
     EXPECT_THROW(sequence.Remove(Pair<int, int>(7, 3)), InvalidOperation);
-}
-
-TEST(PriorityQueueTest, SortedArrayHidesSequenceMethods)
-{
-    CheckSequenceInterface<SortedArrayPriorityQueue<int, int>>();
 }
 
 TEST(PriorityQueueTest, BinaryHeapHidesSequenceMethods) { CheckSequenceInterface<BinaryHeapPriorityQueue<int, int>>(); }
@@ -344,8 +312,6 @@ TEST(ShortestPathTest, DurationWeights)
     ArraySequence<std::size_t> targets{2};
     SearchResult<seconds> result = Dijkstra(graph, 0, targets);
     EXPECT_EQ(result.arrivals[0], seconds(75));
-    SearchResult<seconds> linear = DijkstraLinear(graph, 0, targets);
-    EXPECT_EQ(linear.arrivals[0], seconds(75));
 }
 
 TEST(ShortestPathTest, ObserverSeesEverySettledVertex)
@@ -383,17 +349,12 @@ TEST(ShortestPathTest, AllAlgorithmsAgreeOnRandomGrids)
 
         SearchResult<double> classic = Dijkstra(map.graph, source, targets);
         SearchResult<double> heap = Dijkstra(graph, source, targets);
-        SearchResult<double> sorted =
-            Dijkstra<Graph<double>, SortedArrayPriorityQueue<std::size_t, double>>(graph, source, targets);
-        SearchResult<double> linear = DijkstraLinear(graph, source, targets);
         SearchResult<double> astar = AStar(graph, map.positions, source, targets, maxSpeed);
         SearchResult<double> nearest = AStar(graph, map.positions, source, targets, maxSpeed, SearchMode::NearestOnly);
 
         for (std::size_t i = 0; i < targets.GetLength(); ++i)
         {
             EXPECT_NEAR(heap.arrivals[i], classic.arrivals[i], 1e-9);
-            EXPECT_NEAR(heap.arrivals[i], sorted.arrivals[i], 1e-9);
-            EXPECT_NEAR(heap.arrivals[i], linear.arrivals[i], 1e-9);
             EXPECT_NEAR(heap.arrivals[i], astar.arrivals[i], 1e-9);
         }
         ASSERT_TRUE(heap.HasNearest());
@@ -639,23 +600,27 @@ TEST(DirectedGraphTest, CompactRenumbersVertices)
 TEST(AdjacencyListTest, SwitchesBetweenArrayAndIndex)
 {
     AdjacencyList<int> list;
-    for (std::size_t i = 0; i < 8; ++i)
+    for (std::size_t i = 0; i < 16; ++i)
         list.Add(i * 10, static_cast<int>(i));
     EXPECT_FALSE(list.IsIndexed());
-    list.Add(80, 8);
+    list.Add(160, 16);
     EXPECT_TRUE(list.IsIndexed());
-    for (std::size_t i = 0; i <= 8; ++i)
+    for (std::size_t i = 0; i <= 16; ++i)
         EXPECT_EQ(list.WeightOf(i * 10), static_cast<int>(i));
-    for (std::size_t i = 0; i < 6; ++i)
+    for (std::size_t i = 0; i < 8; ++i)
+        list.Remove(i * 10);
+    EXPECT_TRUE(list.IsIndexed());
+    EXPECT_EQ(list.WeightOf(120), 12);
+    for (std::size_t i = 8; i < 14; ++i)
         list.Remove(i * 10);
     EXPECT_FALSE(list.IsIndexed());
     EXPECT_EQ(list.GetCount(), 3u);
-    EXPECT_EQ(list.WeightOf(70), 7);
+    EXPECT_EQ(list.WeightOf(150), 15);
     EXPECT_THROW(list.Remove(0), KeyNotFoundException);
     AdjacencyList<int> copy = list;
-    copy.SetWeight(70, 100);
-    EXPECT_EQ(list.WeightOf(70), 7);
-    EXPECT_EQ(copy.WeightOf(70), 100);
+    copy.SetWeight(150, 100);
+    EXPECT_EQ(list.WeightOf(150), 15);
+    EXPECT_EQ(copy.WeightOf(150), 100);
 }
 
 TEST(AdjacencyListTest, RandomOperationsMatchReference)
@@ -735,7 +700,6 @@ TEST(DirectedGraphTest, ShortestPathAfterRemoval)
     ArraySequence<std::size_t> path = result.PathTo(3);
     ASSERT_EQ(path.GetLength(), 3u);
     EXPECT_EQ(path[1], 1u);
-    EXPECT_EQ(DijkstraLinear(graph, 0, targets).arrivals[0], 9);
     EXPECT_THROW(Dijkstra(graph, 2, targets), InvalidArgument);
     ArraySequence<std::size_t> removedTarget{2};
     EXPECT_THROW(Dijkstra(graph, 0, removedTarget), InvalidArgument);

@@ -11,7 +11,7 @@ template <typename W>
 class AdjacencyList
 {
 private:
-    static constexpr std::size_t IndexThreshold = 8;
+    static constexpr std::size_t IndexThreshold = 16;
     static constexpr std::size_t DropThreshold = IndexThreshold / 2;
 
     struct Entry
